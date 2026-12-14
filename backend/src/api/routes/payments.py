@@ -9,7 +9,7 @@ from src.api.deps import get_active_company, get_current_user, require_company_r
 from src.core.analytics import distinct_id_for, track
 from src.core.http_headers import content_disposition
 from src.db.session import get_db
-from src.services.gst_tax_service import india_now, money, to_india_naive
+from src.services.gst_tax_service import india_now, india_today, money, to_india_naive
 from src.models.buyer import Buyer as Ledger
 from src.models.company_account import CompanyAccount
 from src.models.company import CompanyProfile
@@ -122,6 +122,25 @@ def _require_payment_creator(
     raise HTTPException(status_code=403, detail="Insufficient permissions")
 
 
+def _refuse_date_after_today(voucher_type: str, day) -> None:
+    """A receipt or payment cannot be dated after today in India (#1764).
+
+    A date in the future showed the bill as paid today while the customer's
+    statement up to today still showed the money as owed. An opening balance
+    is a starting position, not a dated transaction, so it is not checked.
+    """
+    if voucher_type == "opening_balance" or day <= india_today():
+        return
+    if voucher_type == "payment":
+        detail = "The payment date can\u2019t be after today."
+    else:
+        detail = (
+            "The receipt date can\u2019t be after today. "
+            "For a post-dated cheque, record it on the cheque\u2019s date."
+        )
+    raise HTTPException(status_code=400, detail=detail)
+
+
 @router.post("", response_model=PaymentOut, include_in_schema=False)
 @router.post("/", response_model=PaymentOut)
 def create_payment(
@@ -153,6 +172,9 @@ def create_payment(
     # for the check and another in the database (#1316).
     payment_date = to_india_naive(payload.date) if payload.date else india_now()
     payment_day = payment_date.date()
+    # Before the series number is taken, so a refused call uses no number.
+    if payload.date:
+        _refuse_date_after_today(payload.voucher_type, payment_day)
 
     active_fy = get_active_fy(db, company_id=company_id)
     fy_for_payment = active_fy
@@ -352,6 +374,14 @@ def update_payment(
 
     if payload.account_id is not None and payload.account_id != payment.account_id:
         _get_active_account(db, payload.account_id, company_id)
+
+    # Only a date that is being moved is checked, so a receipt saved with a
+    # future date before #1764 can still have its amount or note edited.
+    if payload.date is not None:
+        chosen_day = to_india_naive(payload.date).date()
+        stored_day = payment.date.date() if payment.date else None
+        if chosen_day != stored_day:
+            _refuse_date_after_today(payload.voucher_type, chosen_day)
 
     # The payment's financial year and number series are fixed at creation
     # and are not regenerated on edit, so a date change that would move the

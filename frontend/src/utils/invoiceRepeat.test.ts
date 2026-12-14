@@ -8,6 +8,7 @@ import {
   dueCardHeading,
   dueLabel,
   dueRowLine,
+  endOfIndiaTodayInput,
   indiaToday,
   moreOptionsRepeatPrefix,
   ordinal,
@@ -151,5 +152,16 @@ describe('scrollComposerToTop', () => {
 
   it('does nothing without a window', () => {
     expect(() => scrollComposerToTop(undefined)).not.toThrow();
+  });
+});
+
+describe('the latest date a receipt or payment can take (#1764)', () => {
+  it('is the last minute of today in India', () => {
+    expect(endOfIndiaTodayInput(new Date('2026-12-14T05:00:00Z'))).toBe('2026-12-14T23:59');
+  });
+
+  it('is already the next day at 19:00 UTC, which is 00:30 in India', () => {
+    expect(endOfIndiaTodayInput(new Date('2026-12-14T19:00:00Z'))).toBe('2026-12-15T23:59');
+    expect(endOfIndiaTodayInput(new Date('2026-12-14T18:29:00Z'))).toBe('2026-12-14T23:59');
   });
 });

@@ -21,13 +21,20 @@ from src.models.user import User, UserRole
 from src.schemas.payment import PaymentCreate, PaymentUpdate
 
 
+@pytest.fixture
+def far_future_today():
+    """These unit tests date their payments in FY 2032-33, so make that "today" (#1764)."""
+    with patch("src.api.routes.payments.india_today", return_value=date(2040, 1, 1)):
+        yield
+
+
 def _build_db(ledger):
     db = MagicMock()
     db.query().filter().first.return_value = ledger
     return db
 
 
-def test_create_payment_uses_payment_series_and_target_fy_for_backdated_entries():
+def test_create_payment_uses_payment_series_and_target_fy_for_backdated_entries(far_future_today):
     ledger = Ledger()
     ledger.id = 7
     payload = PaymentCreate(
@@ -65,7 +72,7 @@ def test_create_payment_uses_payment_series_and_target_fy_for_backdated_entries(
     assert result.warnings == ["invoice_date_outside_fy"]
 
 
-def test_create_payment_uses_active_fy_when_payment_date_is_within_active_year():
+def test_create_payment_uses_active_fy_when_payment_date_is_within_active_year(far_future_today):
     ledger = Ledger()
     ledger.id = 8
     payload = PaymentCreate(
@@ -193,7 +200,7 @@ def test_create_opening_balance_skips_payment_series_number_generation():
     assert result.warnings == []
 
 
-def test_create_payment_allows_account_only_entry_without_ledger():
+def test_create_payment_allows_account_only_entry_without_ledger(far_future_today):
     payload = PaymentCreate(
         ledger_id=None,
         voucher_type="payment",
@@ -330,7 +337,7 @@ def _run_update(existing_payment, payload):
     return db, sync_mock, result
 
 
-def test_update_payment_without_allocations_keeps_existing_allocations():
+def test_update_payment_without_allocations_keeps_existing_allocations(far_future_today):
     existing_payment = _allocated_payment()
     payload = PaymentUpdate(
         voucher_type="receipt",

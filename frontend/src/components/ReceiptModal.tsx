@@ -16,6 +16,7 @@ import PaymentModeAccount from './PaymentModeAccount';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { toLocalDateTimeInput } from '../utils/dateRanges';
+import { endOfIndiaTodayInput } from '../utils/invoiceRepeat';
 import { accountForPaymentMode, defaultPaymentAccountId } from '../utils/cashBank';
 import { activeCompanyId } from '../utils/getStarted';
 import { revealFieldError } from '../pages/catalogue/productFormRules';
@@ -658,6 +659,7 @@ export default function ReceiptModal({
                     id="rcpt-date"
                     className="input"
                     type="datetime-local"
+                    max={endOfIndiaTodayInput()}
                     value={form.date}
                     onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
                   />
@@ -790,6 +792,7 @@ export default function ReceiptModal({
                 id="rcpt-date"
                 className="input"
                 type="datetime-local"
+                max={endOfIndiaTodayInput()}
                 value={form.date}
                 onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
               />

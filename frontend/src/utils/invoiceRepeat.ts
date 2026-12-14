@@ -170,6 +170,14 @@ export function indiaToday(now: Date = new Date()): string {
 }
 
 /**
+ * The `max` of a date-and-time field that may not pick a day after today in
+ * India: the last minute of today there, as YYYY-MM-DDT23:59 (#1764).
+ */
+export function endOfIndiaTodayInput(now: Date = new Date()): string {
+  return `${indiaToday(now)}T23:59`;
+}
+
+/**
  * Whether the composer shows the repeat control: sales invoices only, new or edited.
  * Quotations, proformas, purchases, payments and receipts never; nor a quotation or
  * challan conversion, which saves through its own endpoint. Credit notes and

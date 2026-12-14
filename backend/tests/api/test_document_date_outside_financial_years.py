@@ -144,10 +144,14 @@ def _voucher(s, day: date, voucher_type: str = "receipt"):
     pytest.param(lambda s, day: _voucher(s, day, "receipt"), id="receipt"),
     pytest.param(lambda s, day: _voucher(s, day, "payment"), id="payment"),
 ])
-def test_a_date_no_financial_year_covers_is_refused(two_years, db_session, side, make):
+def test_a_date_no_financial_year_covers_is_refused(two_years, db_session, monkeypatch, side, make):
     s = two_years
     day = getattr(s, side)
     before = _sequences(db_session)
+    # A receipt or payment cannot be dated after today (#1764), so "after the
+    # last year" is also today for this check.
+    if side == "after_last":
+        _freeze_india_day(monkeypatch, day)
 
     response = make(s, day)
 
@@ -316,10 +320,12 @@ def test_editing_a_challan_to_a_date_no_year_covers_is_refused(two_years, side):
 
 
 @pytest.mark.parametrize("side", ["after_last", "before_first"])
-def test_editing_a_receipt_to_a_date_no_year_covers_is_refused(two_years, side):
+def test_editing_a_receipt_to_a_date_no_year_covers_is_refused(two_years, monkeypatch, side):
     s = two_years
     receipt = ok(_voucher(s, s.current))
     day = getattr(s, side)
+    if side == "after_last":  # not "after today" (#1764), so the year check is reached
+        _freeze_india_day(monkeypatch, day)
 
     response = s.client.put(f"/api/payments/{receipt['id']}", json={
         "voucher_type": "receipt",
