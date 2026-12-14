@@ -4,7 +4,7 @@ import { invoiceSaveWarningMessage } from '../../utils/invoiceSaveWarnings';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { shouldResetQuotationEntry } from '../../utils/quotationNavigation';
-import { Boxes, History, Lock, Plus, Repeat, Trash2 } from 'lucide-react';
+import { Boxes, Lock, Plus, Repeat, Trash2 } from 'lucide-react';
 import axios from 'axios';
 import api, { getApiErrorCode, getApiErrorMessage } from '../../api/client';
 import { showsComposerLoadError } from './composerLoadError';
@@ -135,8 +135,9 @@ import { createItem, lineDiscountType, type InvoiceFormItem } from './types';
 import { allowDecimalsPayload, canEditProducts } from './allowDecimals';
 import { useAuth } from '../../context/AuthContext';
 import { useAuthStore } from '../../store/useAuthStore';
+import KeptDraftNotice from '../../components/KeptDraftNotice';
 import { clearFormDraft, formDraftKey, localDraftStorage, readFormDraft, writeFormDraft } from '../../utils/formDraft';
-import { draftFormName, draftKindOf, hasRealInput, keptDraftDroppedLines, keptDraftWhen, keptNoticeStays, isOfferKind, keptNoticeTitle, newInvoiceDraftFrom, newInvoiceDraftSnapshot, restoredValidUntil, restoresOnSwitch, restoreNewInvoiceDraft, type DraftKind, type NewInvoiceDraft } from '../../utils/newInvoiceDraft';
+import { draftFormName, draftKindOf, hasRealInput, keptNoticeStays, isOfferKind, keptNoticeTitle, newInvoiceDraftFrom, newInvoiceDraftSnapshot, restoredValidUntil, restoresOnSwitch, restoreNewInvoiceDraft, type DraftKind, type NewInvoiceDraft } from '../../utils/newInvoiceDraft';
 import { defaultPaymentAccountId } from '../../utils/cashBank';
 import {
   billDiscountProblem,
@@ -202,9 +203,6 @@ function useComposerBarHeight(): (element: HTMLElement | null) => void {
   }, [bar]);
   return setBar;
 }
-
-/** Drafts whose notice has been shown in this page load (keyed by draft and save time), so one draft never shows it twice. */
-const keptDraftsShown = new Set<string>();
 
 export default function InvoicesPage() {
   const composerBarRef = useComposerBarHeight();
@@ -2617,7 +2615,7 @@ export default function InvoicesPage() {
   }, []);
 
   /** Reads the kept bill of this type and puts it on screen with its notice, once the lists are loaded. */
-  async function restoreKeptDraft(kind: DraftKind, key: string, data: NonNullable<typeof composerQuery.data>, switched: boolean) {
+  async function restoreKeptDraft(kind: DraftKind, key: string, data: NonNullable<typeof composerQuery.data>) {
     const kept = readFormDraft<NewInvoiceDraft>(key, localDraftStorage());
     if (!kept) { setDraftSettled(true); return; }
     const keptWhat = kept.value;
@@ -2677,12 +2675,8 @@ export default function InvoicesPage() {
       /* The kept copy is left alone until the user changes something, so its time stays true. */
       draftSavedSnapshotRef.current = snapshot;
       setDraftSettled(true);
-      /* On a switch the notice shows again each time the kept bill comes back. */
-      const shownKey = `${key}@${kept.savedAt}`;
-      if (switched || !keptDraftsShown.has(shownKey)) {
-        keptDraftsShown.add(shownKey);
-        setKeptNotice({ kind, savedAt: kept.savedAt, droppedItems: restored.droppedItems, customerDropped: restored.customerDropped, snapshot });
-      }
+      /* Every time a kept draft fills the form, the notice shows (#870, step 4): a filled form with no notice looks like a saved bill. */
+      setKeptNotice({ kind, savedAt: kept.savedAt, droppedItems: restored.droppedItems, customerDropped: restored.customerDropped, snapshot });
     }
   }
 
@@ -2704,7 +2698,7 @@ export default function InvoicesPage() {
     const data = composerQuery.data;
     const key = draftKeyFor(to);
     if (!data || !key || !restoresOnSwitch(draftFormState, from)) return;
-    void restoreKeptDraft(to, key, data, true);
+    void restoreKeptDraft(to, key, data);
   }
 
   /* Restore after the customers and items have loaded: before that every line would look deleted. */
@@ -2713,7 +2707,7 @@ export default function InvoicesPage() {
     if (draftRestoreStartedRef.current || !data || !draftKey) return;
     draftRestoreStartedRef.current = true;
     if (!draftEligible) return;
-    void restoreKeptDraft(draftKind ?? 'sales', draftKey, composerQuery.data, false);
+    void restoreKeptDraft(draftKind ?? 'sales', draftKey, composerQuery.data);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- decided once, when the lists and the user are known
   }, [composerQuery.data, draftKey, draftEligible]);
 
@@ -2891,19 +2885,14 @@ export default function InvoicesPage() {
           })() : null}
 
           {keptNotice && draftEligible && keptNotice.kind === draftKind ? (
-            <div className="repeat-notice" role="status" data-testid="kept-draft-notice">
-              <p className="repeat-notice__title">
-                <History size={16} aria-hidden="true" />
-                {keptNoticeTitle(keptNotice.kind)}
-              </p>
-              <p className="repeat-notice__body">
-                From {keptDraftWhen(keptNotice.savedAt, Date.now())}. Check it, then tap <strong>Create {documentName}</strong>.
-              </p>
-              {keptDraftDroppedLines(keptNotice.droppedItems, keptNotice.customerDropped).map((line) => (
-                <p className="repeat-notice__body" key={line}>{line}</p>
-              ))}
-              <button type="button" className="link-button link-button--tap" onClick={startFresh}>Start fresh</button>
-            </div>
+            <KeptDraftNotice
+              title={keptNoticeTitle(keptNotice.kind)}
+              savedAt={keptNotice.savedAt}
+              saveLabel={`Create ${documentName}`}
+              droppedItems={keptNotice.droppedItems}
+              customerDropped={keptNotice.customerDropped}
+              onStartFresh={startFresh}
+            />
           ) : null}
 
           <ComposerNextStep

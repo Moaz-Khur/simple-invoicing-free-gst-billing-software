@@ -7,6 +7,7 @@ import LedgerCombobox from '../components/LedgerCombobox';
 import LoadingState from '../components/LoadingState';
 import PlaceOfSupplyField from '../components/PlaceOfSupplyField';
 import ProductCombobox from '../components/ProductCombobox';
+import KeptDraftNotice from '../components/KeptDraftNotice';
 import StatusToasts from '../components/StatusToasts';
 import {
   createDeliveryChallan,
@@ -39,7 +40,22 @@ import {
   type ChallanFormState,
   type ChallanLineForm,
 } from '../utils/deliveryChallan';
+import {
+  CHALLAN_NOTICE_TITLE,
+  CHALLAN_SAVE_LABEL,
+  NEW_CHALLAN_DRAFT_FORM,
+  challanDraftFrom,
+  challanDraftSnapshot,
+  hasRealChallanInput,
+  restoreChallanDraft,
+  settledShippingSelection,
+  type ChallanDraft,
+} from '../utils/challanDraft';
 import { toIsoDate } from '../utils/dateRanges';
+import { clearFormDraft, formDraftKey, localDraftStorage, readFormDraft, writeFormDraft } from '../utils/formDraft';
+import { keptNoticeStays } from '../utils/newInvoiceDraft';
+import { useAuthStore } from '../store/useAuthStore';
+import { activeCompanyId } from '../utils/getStarted';
 import formatCurrency from '../utils/formatting';
 import { resolvePlaceOfSupply, type PlaceOfSupplyChoice } from '../utils/gstStates';
 import { withLedger } from '../utils/typedLedgerMatch';
@@ -54,9 +70,12 @@ export default function DeliveryChallanFormPage() {
   const isEditing = editingId !== null;
   const validEditingId = isEditing && !Number.isNaN(editingId);
 
-  const [form, setForm] = useState<ChallanFormState>(() => initialChallanForm(toIsoDate(new Date())));
+  const [draftToday] = useState(() => toIsoDate(new Date()));
+  const [form, setForm] = useState<ChallanFormState>(() => initialChallanForm(draftToday));
   const [placeChoice, setPlaceChoice] = useState<PlaceOfSupplyChoice | null>(null);
   const [error, setError] = useState('');
+  /** Bumped by Start fresh so the customer and item boxes start empty. */
+  const [freshStart, setFreshStart] = useState(0);
   const nextLineId = useRef(2);
   const loadedFor = useRef<number | 'new' | null>(null);
 
@@ -133,12 +152,138 @@ export default function DeliveryChallanFormPage() {
     }));
   }
 
+  /* An unfinished new challan is kept in the browser (#870, step 4). The edit page keeps nothing. */
+  const draftUserId = useAuthStore((state) => state.userId);
+  const draftKey = isEditing ? null : formDraftKey(draftUserId, activeCompanyId(), NEW_CHALLAN_DRAFT_FORM);
+  const defaultTerms = termsToText(company?.terms ?? []);
+  const currentDraft: ChallanDraft = challanDraftFrom({
+    form,
+    placeOfSupply: placeChoice && placeChoice.ledgerId === form.ledgerId ? placeChoice.code : '',
+    defaultTerms,
+    today: draftToday,
+  });
+  const currentDraftSnapshot = challanDraftSnapshot(currentDraft);
+  const [keptNotice, setKeptNotice] = useState<{ savedAt: number; droppedItems: number; customerDropped: boolean; snapshot: string } | null>(null);
+  const draftRestoreStartedRef = useRef(false);
+  /** Writing starts once the restore has been decided, so an empty form never replaces a kept draft. */
+  const [draftSettled, setDraftSettled] = useState(false);
+  const draftSavedSnapshotRef = useRef(currentDraftSnapshot);
+  const draftPendingRef = useRef<{ key: string; draft: ChallanDraft } | null>(null);
+  /** Set once the challan is saved: nothing is written again after that. */
+  const draftDoneRef = useRef(false);
+
+  function flushDraft() {
+    const pending = draftPendingRef.current;
+    draftPendingRef.current = null;
+    if (!pending || draftDoneRef.current) return;
+    if (hasRealChallanInput(pending.draft)) writeFormDraft(pending.key, pending.draft, localDraftStorage());
+    else clearFormDraft(pending.key, localDraftStorage());
+  }
+
+  const draftReady = !isEditing && Boolean(company) && Boolean(productsQuery.data) && Boolean(ledgersQuery.data);
+  useEffect(() => {
+    if (!draftReady || !draftKey || draftRestoreStartedRef.current) return;
+    draftRestoreStartedRef.current = true;
+    const key = draftKey;
+    const kept = readFormDraft<ChallanDraft>(key, localDraftStorage());
+    if (!kept) { setDraftSettled(true); return; }
+    const ledgerIds = new Set((ledgersQuery.data ?? []).map((entry) => String(entry.id)));
+    const productIds = new Set(products.map((entry) => String(entry.id)));
+    const restored = restoreChallanDraft(kept.value, { ledgerIds, productIds });
+    if (!restored) {
+      clearFormDraft(key, localDraftStorage());
+      setDraftSettled(true);
+      return;
+    }
+    nextLineId.current = restored.items.length + 1;
+    const next: ChallanFormState = {
+      ...initialChallanForm(draftToday),
+      ...restored.form,
+      challanNumber: '',
+      challanDate: restored.challanDate ?? draftToday,
+      termsText: restored.termsText ?? termsToText(company?.terms ?? []),
+      items: restored.items,
+    };
+    loadedFor.current = 'new';
+    setForm(next);
+    setPlaceChoice(restored.placeOfSupply ? { ledgerId: restored.form.ledgerId, code: restored.placeOfSupply } : null);
+    /* The kept copy is left alone until the user changes something, so its time stays true. */
+    const snapshot = challanDraftSnapshot(challanDraftFrom({
+      form: next,
+      placeOfSupply: restored.placeOfSupply,
+      defaultTerms: termsToText(company?.terms ?? []),
+      today: draftToday,
+    }));
+    draftSavedSnapshotRef.current = snapshot;
+    setDraftSettled(true);
+    /* Every time a kept draft fills the form, the notice shows. */
+    setKeptNotice({ savedAt: kept.savedAt, droppedItems: restored.droppedItems, customerDropped: restored.customerDropped, snapshot });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the lists once, when they have all arrived
+  }, [draftReady, draftKey]);
+
+  /* A kept saved address may have been deleted since: its text stays, to be saved as a new one. */
+  useEffect(() => {
+    if (isEditing || !addressesQuery.data || !form.shippingSelection) return;
+    const settled = settledShippingSelection(form.shippingSelection, addressesQuery.data.map((address) => address.id));
+    if (settled !== form.shippingSelection) patch({ shippingSelection: settled });
+  }, [isEditing, addressesQuery.data, form.shippingSelection]);
+
+  /* Keep the form about 500 ms after the last change. A form with no real input clears the draft. */
+  useEffect(() => {
+    if (!draftKey || !draftSettled || draftDoneRef.current) return undefined;
+    if (currentDraftSnapshot === draftSavedSnapshotRef.current) {
+      draftPendingRef.current = null;
+      return undefined;
+    }
+    draftPendingRef.current = { key: draftKey, draft: currentDraft };
+    const timer = window.setTimeout(() => {
+      draftSavedSnapshotRef.current = currentDraftSnapshot;
+      flushDraft();
+    }, 500);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the snapshot stands for the draft
+  }, [currentDraftSnapshot, draftKey, draftSettled]);
+
+  /* Leaving within the 500 ms (Cancel, a menu tap, a refresh) must not lose the last edit. Cancel never clears the draft. */
+  useEffect(() => {
+    const onPageHide = () => flushDraft();
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      flushDraft();
+    };
+  }, []);
+
+  /* The notice goes as soon as anything in the form changes. */
+  useEffect(() => {
+    if (keptNotice && !keptNoticeStays(keptNotice.snapshot, currentDraftSnapshot, draftKey !== null)) setKeptNotice(null);
+  }, [keptNotice, currentDraftSnapshot, draftKey]);
+
+  function startFresh() {
+    draftPendingRef.current = null;
+    clearFormDraft(draftKey, localDraftStorage());
+    setKeptNotice(null);
+    nextLineId.current = 2;
+    setPlaceChoice(null);
+    setSearchedLedgers([]);
+    const fresh = initialChallanForm(draftToday, termsToText(company?.terms ?? []));
+    setForm(fresh);
+    draftSavedSnapshotRef.current = challanDraftSnapshot(challanDraftFrom({ form: fresh, placeOfSupply: '', defaultTerms, today: draftToday }));
+    setFreshStart((current) => current + 1);
+  }
+
   const saveMutation = useMutation({
     mutationFn: () => {
       const payload = buildChallanPayload(form, placeOfSupply);
       return isEditing ? updateDeliveryChallan(editingId as number, payload) : createDeliveryChallan(payload);
     },
     onSuccess: async (saved) => {
+      /* Saved: the kept copy is done with. Only a new challan ever had one. */
+      if (!isEditing) {
+        draftDoneRef.current = true;
+        draftPendingRef.current = null;
+        clearFormDraft(draftKey, localDraftStorage());
+      }
       await queryClient.invalidateQueries({ queryKey: deliveryChallanQueryKeys.all });
       // Stock moved: any product list the app holds is out of date.
       await queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -221,7 +366,17 @@ export default function DeliveryChallanFormPage() {
           ) : null}
 
           {view === 'form' ? (
-            <form className="stack" onSubmit={handleSubmit}>
+            <form key={freshStart} className="stack" onSubmit={handleSubmit}>
+              {keptNotice && draftKey ? (
+                <KeptDraftNotice
+                  title={CHALLAN_NOTICE_TITLE}
+                  savedAt={keptNotice.savedAt}
+                  saveLabel={CHALLAN_SAVE_LABEL}
+                  droppedItems={keptNotice.droppedItems}
+                  customerDropped={keptNotice.customerDropped}
+                  onStartFresh={startFresh}
+                />
+              ) : null}
               <div className="field-grid">
                 <div className="field">
                   <label htmlFor="challan-ledger">Customer *</label>
@@ -495,7 +650,7 @@ export default function DeliveryChallanFormPage() {
 
               <div className="button-row">
                 <button type="submit" className="button button--primary" disabled={saveMutation.isPending}>
-                  {saveMutation.isPending ? 'Saving…' : 'Save challan'}
+                  {saveMutation.isPending ? 'Saving…' : CHALLAN_SAVE_LABEL}
                 </button>
                 <Link className="button button--secondary" to="/delivery-challans">Cancel</Link>
               </div>

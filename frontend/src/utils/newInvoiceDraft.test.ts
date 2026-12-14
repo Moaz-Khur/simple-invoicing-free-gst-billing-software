@@ -259,14 +259,13 @@ describe('purchase draft wiring in the composer (#870, step 2)', () => {
     const body = block('switchKeptDraft');
     expect(body).toContain('setKeptNotice(null);');
     expect(body).toContain('restoresOnSwitch(draftFormState, from)');
-    expect(body).toContain('restoreKeptDraft(to, key, data, true)');
+    expect(body).toContain('restoreKeptDraft(to, key, data)');
     // What is on screen is not written to the new type until it changes.
     expect(body).toContain('draftSavedSnapshotRef.current = newInvoiceDraftSnapshot(newInvoiceDraftFrom(draftFormState, to))');
   });
 
-  it('the notice title comes from the notice type, and a switch back shows it again', () => {
-    expect(view).toContain('{keptNoticeTitle(keptNotice.kind)}');
-    expect(view).toContain('if (switched || !keptDraftsShown.has(shownKey))');
+  it('the notice title comes from the notice type', () => {
+    expect(view).toContain('title={keptNoticeTitle(keptNotice.kind)}');
   });
 
   it('Start fresh clears only the draft of the type on screen', () => {
@@ -279,7 +278,7 @@ describe('purchase draft wiring in the composer (#870, step 2)', () => {
   it('opening the composer restores only the sales draft: the first restore uses the type on screen, Sales', () => {
     expect(view).toContain("useState<ComposerVoucherType>(() => {");
     expect(view).toContain(": 'sales';\n  });");
-    expect(view).toContain("void restoreKeptDraft(draftKind ?? 'sales', draftKey, composerQuery.data, false);");
+    expect(view).toContain("void restoreKeptDraft(draftKind ?? 'sales', draftKey, composerQuery.data);");
   });
 
   it('a purchase restore fills the Supplier Invoice # and leaves the notes alone', () => {
@@ -397,7 +396,7 @@ describe('quotation and proforma draft wiring in the composer (#870, step 3)', (
   });
 
   it('the notice button name is built from the same documentName as the submit button', () => {
-    expect(view).toContain('Check it, then tap <strong>Create {documentName}</strong>.');
+    expect(view).toContain('saveLabel={`Create ${documentName}`}');
     expect(view).toContain("{submitting ? 'Saving...' : `${editingQuotation ? 'Update' : 'Create'} ${documentName}`}");
   });
 
@@ -420,5 +419,26 @@ describe('quotation and proforma draft wiring in the composer (#870, step 3)', (
 
   it('Start fresh clears only the draft of the type on screen', () => {
     expect(block('startFresh')).not.toContain('draftKeyFor');
+  });
+});
+
+describe('the kept-draft notice shows every time a draft fills the form (#870, step 4)', () => {
+  const view = fs.readFileSync(path.resolve(__dirname, '../pages/invoices/InvoicesPageView.tsx'), 'utf8');
+  const restore = view.slice(view.indexOf('async function restoreKeptDraft('), view.indexOf('function switchKeptDraft('));
+
+  it('no longer remembers which drafts have shown it in this page load', () => {
+    expect(view).not.toContain('keptDraftsShown');
+    expect(restore).not.toContain('shownKey');
+  });
+
+  it('every restore that fills the form puts the notice up, on the first open and the second', () => {
+    expect(restore).toContain('setKeptNotice({ kind, savedAt: kept.savedAt, droppedItems: restored.droppedItems, customerDropped: restored.customerDropped, snapshot });');
+    // The only condition left on the notice is that the restore found something to show.
+    expect(restore).not.toMatch(/if \([^)]*\)\s*\{\s*[^}]*setKeptNotice/);
+  });
+
+  it('uses the shared notice component for sales, purchase, quotation and proforma', () => {
+    expect(view).toContain("import KeptDraftNotice from '../../components/KeptDraftNotice';");
+    expect(view).toContain('saveLabel={`Create ${documentName}`}');
   });
 });

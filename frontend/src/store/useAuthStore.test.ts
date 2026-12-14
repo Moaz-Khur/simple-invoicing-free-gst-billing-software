@@ -106,6 +106,14 @@ describe('auth store and the native bridge', () => {
     expect(Object.keys(store).filter((key) => key.startsWith('form_draft:'))).toEqual([]);
   });
 
+  it('logout clears the kept delivery challan draft too (#870, step 4)', () => {
+    store['form_draft:7:3:challan:new'] = '{}';
+
+    useAuthStore.getState().logout();
+
+    expect(store['form_draft:7:3:challan:new']).toBeUndefined();
+  });
+
   it('logout clears the kept purchase draft too (#870, step 2)', () => {
     store['form_draft:7:3:invoice:new:purchase'] = '{}';
 
