@@ -472,8 +472,10 @@ describe('zero-total bill confirmation (#1543)', () => {
     expect(isZeroTotalBill({ voucherType: 'purchase', hasPickedLine: true, total: 0 })).toBe(true);
     expect(isZeroTotalBill({ voucherType: 'sales', hasPickedLine: true, total: 0.01 })).toBe(false);
     expect(isZeroTotalBill({ voucherType: 'sales', hasPickedLine: false, total: 0 })).toBe(false);
-    expect(isZeroTotalBill({ voucherType: 'quotation', hasPickedLine: true, total: 0 })).toBe(false);
-    expect(isZeroTotalBill({ voucherType: 'proforma', hasPickedLine: true, total: 0 })).toBe(false);
+    expect(isZeroTotalBill({ voucherType: 'quotation', hasPickedLine: true, total: 0 })).toBe(true);
+    expect(isZeroTotalBill({ voucherType: 'proforma', hasPickedLine: true, total: 0 })).toBe(true);
+    expect(isZeroTotalBill({ voucherType: 'quotation', hasPickedLine: true, total: 0.01 })).toBe(false);
+    expect(isZeroTotalBill({ voucherType: 'proforma', hasPickedLine: false, total: 0 })).toBe(false);
     expect(isZeroTotalBill({ voucherType: 'receipt', hasPickedLine: true, total: 0 })).toBe(false);
     expect(isZeroTotalBill({ voucherType: 'payment', hasPickedLine: true, total: 0 })).toBe(false);
   });
@@ -491,5 +493,21 @@ describe('zero-total bill confirmation (#1543)', () => {
       confirmText: 'Save $0 bill',
       cancelText: 'Go back',
     });
+  });
+
+  it('words the dialog for a quotation and a proforma invoice, without the free-samples line', () => {
+    expect(zeroTotalBillCopy('INR', 'quotation')).toEqual({
+      title: 'Save a quotation of ₹0.00?',
+      message: 'Every line on this quotation adds up to ₹0. If a price or quantity is missing, go back and fix it.',
+      confirmText: 'Save ₹0 quotation',
+      cancelText: 'Go back',
+    });
+    expect(zeroTotalBillCopy('INR', 'proforma')).toEqual({
+      title: 'Save a proforma invoice of ₹0.00?',
+      message: 'Every line on this proforma invoice adds up to ₹0. If a price or quantity is missing, go back and fix it.',
+      confirmText: 'Save ₹0 proforma invoice',
+      cancelText: 'Go back',
+    });
+    expect(zeroTotalBillCopy('INR', 'purchase').title).toBe('Save a bill of ₹0.00?');
   });
 });

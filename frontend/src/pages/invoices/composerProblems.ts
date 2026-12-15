@@ -145,19 +145,21 @@ export function billTotalProblem(total: number, hasLineAmountMax: boolean): 'bil
   return isMoneyTooLarge(total) ? 'bill-total-max' : null;
 }
 
-/** True when a sales or purchase bill with at least one picked product adds up to zero (#1543). */
+/** True when a sales or purchase bill, a quotation or a proforma invoice with at least one picked product adds up to zero (#1543, #1790). */
 export function isZeroTotalBill(options: {
   voucherType: string;
   hasPickedLine: boolean;
   total: number;
 }): boolean {
-  if (options.voucherType !== 'sales' && options.voucherType !== 'purchase') return false;
+  const isDocument = options.voucherType === 'sales' || options.voucherType === 'purchase'
+    || options.voucherType === 'quotation' || options.voucherType === 'proforma';
+  if (!isDocument) return false;
   if (!options.hasPickedLine) return false;
   return options.total === 0;
 }
 
-/** Confirmation copy for saving a ₹0.00 bill, using the company's currency symbol (#1543). */
-export function zeroTotalBillCopy(currencyCode = 'INR'): {
+/** Confirmation copy for saving a ₹0.00 bill, quotation or proforma invoice, using the company's currency symbol (#1543, #1790). */
+export function zeroTotalBillCopy(currencyCode = 'INR', voucherType = 'sales'): {
   title: string;
   message: string;
   confirmText: string;
@@ -165,6 +167,15 @@ export function zeroTotalBillCopy(currencyCode = 'INR'): {
 } {
   const zeroFull = formatCurrency(0, currencyCode);
   const zeroShort = zeroFull.endsWith('.00') ? zeroFull.slice(0, -3) : zeroFull;
+  const quoteName = voucherType === 'quotation' ? 'quotation' : voucherType === 'proforma' ? 'proforma invoice' : null;
+  if (quoteName) {
+    return {
+      title: `Save a ${quoteName} of ${zeroFull}?`,
+      message: `Every line on this ${quoteName} adds up to ${zeroShort}. If a price or quantity is missing, go back and fix it.`,
+      confirmText: `Save ${zeroShort} ${quoteName}`,
+      cancelText: 'Go back',
+    };
+  }
   return {
     title: `Save a bill of ${zeroFull}?`,
     message: `Every line on this bill adds up to ${zeroShort}. That's fine for free samples. If a price or quantity is missing, go back and fix it.`,

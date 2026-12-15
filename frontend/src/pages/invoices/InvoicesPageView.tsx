@@ -2283,11 +2283,6 @@ export default function InvoicesPage() {
       return;
     }
 
-    if (isQuote) {
-      await submitQuotation();
-      return;
-    }
-
     const needsZeroBillConfirm = isZeroTotalBill({
       voucherType,
       hasPickedLine: items.some((item) => Boolean(item.productId)),
@@ -2297,6 +2292,11 @@ export default function InvoicesPage() {
       zeroBillOkRef.current = false;
     } else if (needsZeroBillConfirm) {
       setShowZeroBillConfirm(true);
+      return;
+    }
+
+    if (isQuote) {
+      await submitQuotation();
       return;
     }
 
@@ -4068,7 +4068,7 @@ export default function InvoicesPage() {
       ) : null}
 
       {showZeroBillConfirm ? (() => {
-        const copy = zeroTotalBillCopy(activeCurrencyCode);
+        const copy = zeroTotalBillCopy(activeCurrencyCode, voucherType);
         return (
           <ConfirmDialog
             title={copy.title}
