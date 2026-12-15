@@ -216,6 +216,7 @@ export default function DeliveryChallansPage() {
           {showChallansEmptyState({ isLoading: listQuery.isLoading, isError: listQuery.isError, rowCount: rows.length }) ? (
             <EmptyOrFirstBill
               firstRun={isFirstRun(companyHasInvoice)}
+              page="challans"
               onFinish={() => navigate('/invoices')}
               message={noFilters ? CHALLANS_EMPTY_NO_CHALLANS : LIST_EMPTY_FILTERED}
             />

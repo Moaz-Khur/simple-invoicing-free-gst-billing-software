@@ -77,7 +77,7 @@ describe('QuotationsPage', () => {
   it('with no bill at all, shows the first-bill block in the list and keeps the note above', () => {
     const html = render('/quotations', empty, false);
     expect(html).toContain('>No bills yet</h3>');
-    expect(html).toContain('Your first bill takes about a minute.');
+    expect(html).toContain('Price offers you send before a sale are listed here. Your first bill takes about a minute.');
     expect(html).toContain('>Finish your first bill</button>');
     expect(html).not.toContain('No quotations yet');
     expect(html).not.toContain('Nothing matches these filters');

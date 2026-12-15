@@ -70,7 +70,7 @@ export default function CreditNotesList({
       {loading && notes.length === 0 ? <LoadingState message="Loading credit notes..." /> : null}
 
       {!loading && notes.length === 0 && firstRun && onFinishFirstBill ? (
-        <FirstBillEmptyState onFinish={onFinishFirstBill} />
+        <FirstBillEmptyState page="creditNotes" onFinish={onFinishFirstBill} />
       ) : null}
 
       {!loading && notes.length === 0 && !(firstRun && onFinishFirstBill) ? (

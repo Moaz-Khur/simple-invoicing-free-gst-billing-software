@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { FirstBillOnlyPage } from '../components/FirstBillEmptyState';
+import { useCompanyHasInvoice } from '../features/firstInvoiceTour/useCompanyHasInvoice';
+import { isFirstRun } from '../utils/getStarted';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import api, { getApiErrorMessage, getBlobErrorMessage } from '../api/client';
 import StatusToasts from '../components/StatusToasts';
@@ -27,7 +30,39 @@ function defaultDateRange() {
   return { fromDate: toIsoDate(firstDay), toDate: toIsoDate(today) };
 }
 
+/** `rows` is left out when no row count applies, which shows no chip. */
+function TaxLedgerHero({ rows }: { rows?: number }) {
+  return (
+    <section className="page-hero">
+      <div>
+        <p className="eyebrow">GST reports</p>
+        <h1 className="page-title">Tax ledger</h1>
+        <p className="section-copy">
+          Track SGST, CGST &amp; IGST debit and credit across every voucher in the period.
+        </p>
+      </div>
+      <div className="page-hero__aside">
+        {rows === undefined ? null : <div className="status-chip">{plural(rows, 'row')}</div>}
+        {/* Filing used to be the second half of this page. It has its own
+            route now, so the ledger keeps the link that the tab bar was. */}
+        <Link className="button button--ghost button--small" to="/gstr1">
+          GSTR-1 filing
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/** With no bill there is nothing to filter or export, so no ledger is requested (#1777). */
 export default function TaxLedgerPage() {
+  const navigate = useNavigate();
+  if (isFirstRun(useCompanyHasInvoice())) {
+    return <FirstBillOnlyPage hero={<TaxLedgerHero />} page="taxLedger" onFinish={() => navigate('/invoices')} />;
+  }
+  return <TaxLedgerReport />;
+}
+
+function TaxLedgerReport() {
   const { activeFY } = useFY();
 
   const [error, setError] = useState('');
@@ -178,23 +213,7 @@ export default function TaxLedgerPage() {
 
   return (
     <div className="page-grid">
-      <section className="page-hero">
-        <div>
-          <p className="eyebrow">GST reports</p>
-          <h1 className="page-title">Tax ledger</h1>
-          <p className="section-copy">
-            Track SGST, CGST &amp; IGST debit and credit across every voucher in the period.
-          </p>
-        </div>
-        <div className="page-hero__aside">
-          <div className="status-chip">{plural(entries.length, 'row')}</div>
-          {/* Filing used to be the second half of this page. It has its own
-              route now, so the ledger keeps the link that the tab bar was. */}
-          <Link className="button button--ghost button--small" to="/gstr1">
-            GSTR-1 filing
-          </Link>
-        </div>
-      </section>
+      <TaxLedgerHero rows={entries.length} />
 
       <StatusToasts
         error={error}

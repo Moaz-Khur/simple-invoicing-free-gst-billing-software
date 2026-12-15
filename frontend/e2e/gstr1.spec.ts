@@ -9,7 +9,7 @@ import {
   selectComboboxOption,
   clickNavLink,
   openNewCreditNote,
-  createProduct, chooseVoucherType, showPlaceOfSupplyField } from './fixtures';
+  createProduct, chooseVoucherType, showPlaceOfSupplyField, ensureSalesData } from './fixtures';
 
 /**
  * GSTR-1 from the invoice form to the file the portal receives.
@@ -147,6 +147,8 @@ test.describe('GSTR-1 filing', () => {
   }
 
   test.beforeEach(async ({ authedPage: page }) => {
+    // With no bill the page shows only "No bills yet" and a button (#1777).
+    await ensureSalesData(page);
     await ensureKarnatakaSeller(page);
   });
 

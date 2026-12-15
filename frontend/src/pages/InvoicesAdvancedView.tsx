@@ -654,7 +654,7 @@ export default function InvoicesAdvancedView() {
             action={{ label: 'Try again', onClick: () => void invoicesQuery.refetch() }}
           />
         ) : invoices.length === 0 && isFirstRun(companyHasInvoice) ? (
-          <FirstBillEmptyState onFinish={() => navigate('/invoices')} />
+          <FirstBillEmptyState page="feed" onFinish={() => navigate('/invoices')} />
         ) : invoices.length === 0 ? (
           <EmptyState
             message={

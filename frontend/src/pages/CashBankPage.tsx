@@ -3,6 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import api, { getApiErrorMessage } from '../api/client';
 import { fetchAllLedgers } from '../api/lookups';
 import ModalCloseButton from '../components/ModalCloseButton';
+import FirstBillEmptyState from '../components/FirstBillEmptyState';
+import { useCompanyHasInvoice } from '../features/firstInvoiceTour/useCompanyHasInvoice';
+import { isFirstRun } from '../utils/getStarted';
+import { showFirstBillAboveFilters } from '../utils/firstBillBlock';
 import StatusToasts from '../components/StatusToasts';
 import ScopeBar, { Metric } from '../components/ScopeBar';
 import DateRangePresets from '../components/DateRangePresets';
@@ -42,7 +46,11 @@ export default function CashBankPage() {
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  /* Whether the register could not be loaded. Apart from `error`, which a person can
+     dismiss, so a dismissed message never turns a failed load into "no entries" (#1777). */
+  const [loadFailed, setLoadFailed] = useState(false);
   const [success, setSuccess] = useState('');
+  const companyHasInvoice = useCompanyHasInvoice();
   /* Citation deep link: /cash-bank?payment_id=12. The register only ever shows
      one account over one period, so landing on the record means moving both —
      otherwise the URL opens a page that demonstrably does not contain the
@@ -97,6 +105,7 @@ export default function CashBankPage() {
     try {
       setLoading(true);
       setError('');
+      setLoadFailed(false);
 
       const [accountsResponse, paymentsResponse, ledgersResponse, companyResponse] = await Promise.all([
         api.get<CompanyAccount[]>('/company-accounts/', { params: { include_inactive: true } }),
@@ -111,6 +120,7 @@ export default function CashBankPage() {
       setCompany(companyResponse.data);
     } catch (err) {
       setPayments([]);
+      setLoadFailed(true);
       setError(getApiErrorMessage(err, 'Unable to load cash & bank register'));
     } finally {
       setLoading(false);
@@ -341,6 +351,14 @@ export default function CashBankPage() {
     };
   }, [accountEntries, selectedAccount, selectedAccountId, payments, period.fromDate]);
 
+  // A payment can exist without a bill, so the filters stay. The block shows only once the
+  // register has loaded without error and nothing matches the account and period (#1777).
+  const showFirstBill = showFirstBillAboveFilters({
+    firstRun: isFirstRun(companyHasInvoice),
+    loaded: !loading && !loadFailed,
+    rowCount: accountEntries.length,
+  });
+
   return (
     <div className="page-grid">
       <section className="page-hero">
@@ -350,7 +368,7 @@ export default function CashBankPage() {
           <p className="section-copy">Track account-wise receipts, payments, and available balance in one register.</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div className="status-chip">{plural(accountEntries.length, 'entry', 'entries')}</div>
+          {showFirstBill ? null : <div className="status-chip">{plural(accountEntries.length, 'entry', 'entries')}</div>}
           <button
             type="button"
             className="button button--primary"
@@ -362,6 +380,12 @@ export default function CashBankPage() {
           </button>
         </div>
       </section>
+
+      {showFirstBill ? (
+        <section className="panel">
+          <FirstBillEmptyState page="cashBank" onFinish={() => navigate('/invoices')} />
+        </section>
+      ) : null}
 
       <StatusToasts
         error={error}
@@ -485,7 +509,7 @@ export default function CashBankPage() {
 
           <div className="invoice-list">
             {loading ? <div className="empty-state">Loading account register...</div> : null}
-            {!loading && accountEntries.length === 0 ? (
+            {!loading && accountEntries.length === 0 && !showFirstBill ? (
               <div className="empty-state">No entries found for selected filters.</div>
             ) : null}
             {!loading

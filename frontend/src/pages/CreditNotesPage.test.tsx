@@ -165,6 +165,7 @@ describe('CreditNotesList', () => {
   it('with no bill at all, shows the first-bill block and no New credit note button', () => {
     const html = renderList({ firstRun: true, onFinishFirstBill: () => {} });
     expect(html).toContain('>No bills yet</h3>');
+    expect(html).toContain('When a customer returns goods, the credit note is listed here. Your first bill takes about a minute.');
     expect(html).toContain('>Finish your first bill</button>');
     expect(html).not.toContain(EMPTY_NO_NOTES);
     expect(html).not.toContain('New credit note');

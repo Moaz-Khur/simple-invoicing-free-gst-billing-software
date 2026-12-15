@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api, { getApiErrorDetails, getApiErrorMessage } from '../api/client';
 import StatusToasts from '../components/StatusToasts';
 import Gstr1MissingHsnPanel from '../components/Gstr1MissingHsnPanel';
@@ -26,6 +26,9 @@ import {
 } from '../utils/gstr1MissingHsn';
 import { worksheetPresets } from '../features/gstr3b/period';
 import { COMPANY_GSTIN_PATH } from '../utils/companySetup';
+import { FirstBillOnlyPage } from '../components/FirstBillEmptyState';
+import { useCompanyHasInvoice } from '../features/firstInvoiceTour/useCompanyHasInvoice';
+import { isFirstRun } from '../utils/getStarted';
 
 const STEPS: { key: Gstr1Step; label: string }[] = [
   { key: 'select-period', label: 'Period' },
@@ -33,7 +36,33 @@ const STEPS: { key: Gstr1Step; label: string }[] = [
   { key: 'summary', label: 'Summary' },
 ];
 
+function Gstr1Hero() {
+  return (
+    <section className="page-hero">
+      <div>
+        <p className="eyebrow">GST reports</p>
+        <h1 className="page-title">GSTR-1 filing</h1>
+        <p className="section-copy">
+          Validate a period&apos;s invoices, review the return category by category, and export it for filing.
+        </p>
+      </div>
+      <Link className="button button--ghost button--small" to="/tax-ledger">
+        Tax ledger
+      </Link>
+    </section>
+  );
+}
+
+/** With no bill there is nothing to validate, so no check runs and no period is offered (#1777). */
 export default function Gstr1FilingPage() {
+  const navigate = useNavigate();
+  if (isFirstRun(useCompanyHasInvoice())) {
+    return <FirstBillOnlyPage hero={<Gstr1Hero />} page="gstr1" onFinish={() => navigate('/invoices')} />;
+  }
+  return <Gstr1Filing />;
+}
+
+function Gstr1Filing() {
   const { activeFY } = useFY();
   // The step and the period live in the address (#1602), so browser Back, reload and a
   // shared link return to the same place and check again by themselves.
@@ -330,18 +359,7 @@ export default function Gstr1FilingPage() {
 
   return (
     <div className="page-grid">
-      <section className="page-hero">
-        <div>
-          <p className="eyebrow">GST reports</p>
-          <h1 className="page-title">GSTR-1 filing</h1>
-          <p className="section-copy">
-            Validate a period&apos;s invoices, review the return category by category, and export it for filing.
-          </p>
-        </div>
-        <Link className="button button--ghost button--small" to="/tax-ledger">
-          Tax ledger
-        </Link>
-      </section>
+      <Gstr1Hero />
 
       <StepRail step={step} />
 

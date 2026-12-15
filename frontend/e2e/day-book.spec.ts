@@ -1,6 +1,11 @@
-import { test, expect, expectSuccess, uniqueSku, uniqueGstin, createProduct, adjustInventory, clickNavLink, selectComboboxOption, localToday, localStartOfMonth, localYearAgo, chooseVoucherType } from './fixtures';
+import { test, expect, expectSuccess, uniqueSku, uniqueGstin, createProduct, adjustInventory, clickNavLink, selectComboboxOption, localToday, localStartOfMonth, localYearAgo, chooseVoucherType, ensureSalesData } from './fixtures';
 
 test.describe('Day Book', () => {
+  // With no bill the report pages show only "No bills yet" and a button (#1777); seed one first.
+  test.beforeEach(async ({ authedPage: page }) => {
+    await ensureSalesData(page);
+  });
+
   test('displays day book heading', async ({ authedPage: page }) => {
     await clickNavLink(page, '/day-book');
     await expect(page.locator('h1')).toContainText('Day book');

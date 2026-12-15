@@ -8,6 +8,10 @@ import { usePaperChoice } from '../hooks/usePaperChoice';
 import ScopeBar, { Metric } from '../components/ScopeBar';
 import DateRangePresets from '../components/DateRangePresets';
 import LoadingState from '../components/LoadingState';
+import FirstBillEmptyState from '../components/FirstBillEmptyState';
+import { useCompanyHasInvoice } from '../features/firstInvoiceTour/useCompanyHasInvoice';
+import { isFirstRun } from '../utils/getStarted';
+import { showFirstBillAboveFilters } from '../utils/firstBillBlock';
 import type { CompanyProfile, DayBook, DayBookEntry } from '../types/api';
 import formatCurrency, { formatDate, plural } from '../utils/formatting';
 import { toIsoDate } from '../utils/dateRanges';
@@ -314,6 +318,13 @@ export default function DayBookPage() {
   );
 
   const days = useMemo(() => groupByDay(entries), [entries]);
+  // A payment can exist without a bill, so the filters stay. The block shows only once the
+  // vouchers have loaded (a failed load leaves `dayBook` null) and none match (#1777).
+  const showFirstBill = showFirstBillAboveFilters({
+    firstRun: isFirstRun(useCompanyHasInvoice()),
+    loaded: !loading && dayBook !== null,
+    rowCount: entries.length,
+  });
 
   async function handleDownload(format: 'pdf' | 'csv') {
     try {
@@ -350,10 +361,18 @@ export default function DayBookPage() {
           <h1 className="page-title">Day book</h1>
           <p className="section-copy">A minimal Tally-style voucher register for the selected period.</p>
         </div>
-        <div className="status-chip">
-          {filtered ? `${entries.length} of ${plural(allEntries.length, 'voucher')}` : plural(allEntries.length, 'voucher')}
-        </div>
+        {showFirstBill ? null : (
+          <div className="status-chip">
+            {filtered ? `${entries.length} of ${plural(allEntries.length, 'voucher')}` : plural(allEntries.length, 'voucher')}
+          </div>
+        )}
       </section>
+
+      {showFirstBill ? (
+        <section className="panel">
+          <FirstBillEmptyState page="dayBook" onFinish={() => navigate('/invoices')} />
+        </section>
+      ) : null}
 
       <StatusToasts error={error} onClearError={() => setError('')} onClearSuccess={() => {}} />
 
@@ -440,6 +459,7 @@ export default function DayBookPage() {
         </div>
       </ScopeBar>
 
+      {showFirstBill ? null : (
       <section className="content-grid content-grid--single">
         <article className="panel stack">
           <div className="panel__header">
@@ -475,6 +495,7 @@ export default function DayBookPage() {
           ) : null}
         </article>
       </section>
+      )}
     </div>
   );
 }

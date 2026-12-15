@@ -15,6 +15,11 @@ function clearButton(page: Page, inputId: string) {
 }
 
 test.describe('Analytics', () => {
+  // With no bill the report pages show only "No bills yet" and a button (#1777); seed one first.
+  test.beforeEach(async ({ authedPage: page }) => {
+    await ensureSalesData(page);
+  });
+
   test('is reachable from the sidebar Reports section', async ({ authedPage: page }) => {
     await clickNavLink(page, '/analytics');
     await expect(page).toHaveURL(/\/analytics/);

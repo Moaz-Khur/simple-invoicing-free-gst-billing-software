@@ -31,6 +31,7 @@ import { useAuth } from '../context/AuthContext';
 import { ledgerDeletedMessage } from '../utils/ledgerDeletion';
 import LedgerCardPhoneChips from '../components/LedgerCardPhoneChips';
 import EmptyState from '../components/EmptyState';
+import { LEDGERS_EMPTY } from '../utils/salesEmptyMessages';
 import LoadingState from '../components/LoadingState';
 import PageSizeSelect, { readStoredPageSize, storePageSize } from '../components/PageSizeSelect';
 import SearchInput from '../components/SearchInput';
@@ -355,8 +356,13 @@ export default function LedgersPage() {
             ) : null}
             {!loading && ledgers.length === 0 && !search ? (
               <EmptyState
-                message="No ledgers registered yet. Create your first ledger to start tracking buyers and suppliers."
-                action={{ label: 'Create First Ledger', onClick: () => navigate('/ledgers/new') }}
+                title={LEDGERS_EMPTY.title}
+                message={LEDGERS_EMPTY.line}
+                action={(
+                  <button type="button" className="button button--primary empty-state__cta" onClick={() => navigate('/ledgers/new')}>
+                    {LEDGERS_EMPTY.button}
+                  </button>
+                )}
               />
             ) : null}
             {!loading && ledgers.length === 0 && search ? (

@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { FirstBillOnlyPage } from '../components/FirstBillEmptyState';
+import { useCompanyHasInvoice } from '../features/firstInvoiceTour/useCompanyHasInvoice';
+import { isFirstRun } from '../utils/getStarted';
 import { useQuery } from '@tanstack/react-query';
 import { getApiErrorMessage, getBlobErrorMessage } from '../api/client';
 import ScopeBar, { Metric } from '../components/ScopeBar';
@@ -248,7 +251,33 @@ export function Gstr3bWorksheetView({ worksheet }: { worksheet: Gstr3bWorksheet 
   );
 }
 
+function Gstr3bHero() {
+  return (
+    <section className="page-hero">
+      <div>
+        <p className="eyebrow">GST reports</p>
+        <h1 className="page-title">GSTR-3B worksheet</h1>
+        <p className="section-copy">
+          Compare what your books say with what the GST portal shows, before you file there.
+        </p>
+      </div>
+      <Link className="button button--ghost button--small" to="/gstr1">
+        GSTR-1 filing
+      </Link>
+    </section>
+  );
+}
+
+/** With no bill there are no figures to check, so none are requested or shown (#1777). */
 export default function Gstr3bWorksheetPage() {
+  const navigate = useNavigate();
+  if (isFirstRun(useCompanyHasInvoice())) {
+    return <FirstBillOnlyPage hero={<Gstr3bHero />} page="gstr3b" onFinish={() => navigate('/invoices')} />;
+  }
+  return <Gstr3bWorksheetReport />;
+}
+
+function Gstr3bWorksheetReport() {
   const [period, setPeriod] = useState<DateRange>(() => defaultPeriod());
   const [downloading, setDownloading] = useState<Gstr3bExportFormat | null>(null);
   const [downloadError, setDownloadError] = useState('');
@@ -284,18 +313,7 @@ export default function Gstr3bWorksheetPage() {
 
   return (
     <div className="page-grid">
-      <section className="page-hero">
-        <div>
-          <p className="eyebrow">GST reports</p>
-          <h1 className="page-title">GSTR-3B worksheet</h1>
-          <p className="section-copy">
-            Compare what your books say with what the GST portal shows, before you file there.
-          </p>
-        </div>
-        <Link className="button button--ghost button--small" to="/gstr1">
-          GSTR-1 filing
-        </Link>
-      </section>
+      <Gstr3bHero />
 
       <p className="worksheet-notice" role="note">
         <strong>Worksheet, not a return.</strong> {STANDING_NOTICE}

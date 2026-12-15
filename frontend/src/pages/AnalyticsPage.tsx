@@ -1,3 +1,7 @@
+import { useNavigate } from 'react-router-dom';
+import { FirstBillOnlyPage } from '../components/FirstBillEmptyState';
+import { useCompanyHasInvoice } from '../features/firstInvoiceTour/useCompanyHasInvoice';
+import { isFirstRun } from '../utils/getStarted';
 import Tabs, { TabPanel, type TabItem } from '../components/Tabs';
 import useAnalyticsFilters from '../features/analytics/useAnalyticsFilters';
 import AnalyticsFilters from './analytics/AnalyticsFilters';
@@ -18,12 +22,35 @@ const TABS: TabItem<TabId>[] = [
 
 const TAB_IDS = TABS.map((t) => t.id);
 
+function AnalyticsHero() {
+  return (
+    <section className="page-hero">
+      <div>
+        <p className="eyebrow">Reports</p>
+        <h1 className="page-title">Analytics</h1>
+        <p className="section-copy">
+          Sales, product and profit performance across any date range.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/** With no bill there is nothing to filter, so no tab or filter mounts and nothing is requested (#1777). */
+export default function AnalyticsPage() {
+  const navigate = useNavigate();
+  if (isFirstRun(useCompanyHasInvoice())) {
+    return <FirstBillOnlyPage hero={<AnalyticsHero />} page="analytics" onFinish={() => navigate('/invoices')} />;
+  }
+  return <AnalyticsReports />;
+}
+
 /**
  * Tabs and filters live in the query string rather than component state, so a
  * report is linkable and bookmarkable — you can send someone the exact view.
  * (The app's two older tab bars keep this in local state and can't.)
  */
-export default function AnalyticsPage() {
+function AnalyticsReports() {
   const { filters, rangeError, searchParams, patchParams, isFiltered, onResetFilters, onFiltersChange } =
     useAnalyticsFilters();
 
@@ -32,15 +59,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="page-grid">
-      <section className="page-hero">
-        <div>
-          <p className="eyebrow">Reports</p>
-          <h1 className="page-title">Analytics</h1>
-          <p className="section-copy">
-            Sales, product and profit performance across any date range.
-          </p>
-        </div>
-      </section>
+      <AnalyticsHero />
 
       <AnalyticsFilters
         filters={filters}

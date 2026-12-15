@@ -286,6 +286,7 @@ export default function QuotationsPage() {
           {showQuotationsEmptyState({ isLoading: listQuery.isLoading, isError: listQuery.isError, rowCount: rows.length }) ? (
             <EmptyOrFirstBill
               firstRun={isFirstRun(companyHasInvoice)}
+              page="quotations"
               onFinish={() => navigate('/invoices')}
               message={noFilters ? QUOTATIONS_EMPTY_NO_QUOTATIONS : LIST_EMPTY_FILTERED}
             />

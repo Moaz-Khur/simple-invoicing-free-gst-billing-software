@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import FirstBillEmptyState from '../components/FirstBillEmptyState';
+import { useCompanyHasInvoice } from '../features/firstInvoiceTour/useCompanyHasInvoice';
+import { isFirstRun } from '../utils/getStarted';
+import { showFirstBillAboveFilters } from '../utils/firstBillBlock';
 import { getApiErrorMessage } from '../api/client';
 import EmptyState from '../components/EmptyState';
 import LoadingState from '../components/LoadingState';
@@ -62,6 +66,7 @@ function TotalsTable({ title, firstColumn, totals }: { title: string; firstColum
 }
 
 export default function TdsReportPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const kind: TdsKind = searchParams.get('tab') === 'payable' ? 'payable' : 'receivable';
 
@@ -134,6 +139,13 @@ export default function TdsReportPage() {
 
   const rows = report?.rows ?? [];
   const receivable = kind === 'receivable';
+  // A payment with TDS can exist without a bill, so the filters stay. The block shows only once
+  // the report has loaded without error and has no rows for this year and quarter (#1777).
+  const showFirstBill = showFirstBillAboveFilters({
+    firstRun: isFirstRun(useCompanyHasInvoice()),
+    loaded: !loading && report !== null,
+    rowCount: rows.length,
+  });
 
   return (
     <div className="page-grid">
@@ -143,10 +155,18 @@ export default function TdsReportPage() {
           <h1 className="page-title">TDS</h1>
           <p className="section-copy">{COPY[kind]}</p>
         </div>
-        <div className="page-hero__aside">
-          <div className="status-chip">{plural(rows.length, 'row')}</div>
-        </div>
+        {showFirstBill ? null : (
+          <div className="page-hero__aside">
+            <div className="status-chip">{plural(rows.length, 'row')}</div>
+          </div>
+        )}
       </section>
+
+      {showFirstBill ? (
+        <section className="panel">
+          <FirstBillEmptyState page="tds" onFinish={() => navigate('/invoices')} />
+        </section>
+      ) : null}
 
       <StatusToasts
         error={error}
@@ -199,7 +219,7 @@ export default function TdsReportPage() {
 
       <TabPanel id={kind}>
         {loading ? <LoadingState message="Loading TDS report..." /> : null}
-        {!loading && report && rows.length === 0 ? (
+        {!loading && report && rows.length === 0 && !showFirstBill ? (
           <EmptyState message="No TDS recorded for this tax year and quarter." />
         ) : null}
 

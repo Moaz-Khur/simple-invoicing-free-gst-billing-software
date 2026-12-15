@@ -1,4 +1,4 @@
-import { test, expect, uniqueGstin, clickNavLink, ensureAndActivateFY } from './fixtures';
+import { test, expect, uniqueGstin, clickNavLink, ensureAndActivateFY, ensureSalesData } from './fixtures';
 
 /**
  * Financial year used for all FY-defaults tests.
@@ -21,6 +21,11 @@ async function activateTestFY(page: import('@playwright/test').Page) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 test.describe('FY Defaults — Day Book', () => {
+  // With no bill the report pages show only "No bills yet" and a button (#1777); seed one first.
+  test.beforeEach(async ({ authedPage: page }) => {
+    await ensureSalesData(page);
+  });
+
   test('date range defaults to active FY on load', async ({ authedPage: page }) => {
     await activateTestFY(page);
     await clickNavLink(page, '/day-book');

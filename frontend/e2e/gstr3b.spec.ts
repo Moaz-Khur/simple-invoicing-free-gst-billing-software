@@ -1,4 +1,4 @@
-import { test, expect, clickNavLink } from './fixtures';
+import { test, expect, clickNavLink, ensureSalesData } from './fixtures';
 
 /**
  * The GSTR-3B worksheet, against whatever books the test database holds.
@@ -17,6 +17,8 @@ async function setPeriod(page: import('@playwright/test').Page, from: string, to
 
 test.describe('GSTR-3B worksheet', () => {
   test.beforeEach(async ({ authedPage }) => {
+    // With no bill the page shows only "No bills yet" and a button (#1777).
+    await ensureSalesData(authedPage);
     await clickNavLink(authedPage, '/gstr3b');
     await expect(authedPage).toHaveURL(/\/gstr3b$/);
   });

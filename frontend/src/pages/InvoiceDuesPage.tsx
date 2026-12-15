@@ -426,6 +426,7 @@ export default function InvoiceDuesPage() {
             ) : items.length === 0 ? (
               <EmptyOrFirstBill
                 firstRun={firstRun}
+                page="dues"
                 onFinish={() => navigate('/invoices')}
                 message={DUES_EMPTY_FILTERED}
               />

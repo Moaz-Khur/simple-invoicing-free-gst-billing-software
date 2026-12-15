@@ -458,10 +458,39 @@ test.describe('Invoices', () => {
 
     const emptyState = page.locator('.empty-state');
     await expect(emptyState).toContainText('No bills yet');
-    await expect(emptyState).toContainText('Your first bill takes about a minute.');
+    await expect(emptyState).toContainText('Every bill you make is listed here, to open, share or print again. Your first bill takes about a minute.');
 
     const ctaButton = emptyState.getByRole('button', { name: 'Finish your first bill' });
     await expect(ctaButton).toBeVisible();
+  });
+
+  test('report pages with no bill show only the first-bill block and open the composer (#1777)', async ({ authedPage: page }) => {
+    await page.route(/\/api\/invoices\/\?/, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 0, total_pages: 0, page: 1 }),
+      })
+    );
+
+    const pages: [string, string][] = [
+      ['/analytics', 'Your sales month by month and item by item show here. Your first bill takes about a minute.'],
+      ['/gstr1', 'Your bills fill in your GSTR-1 here, ready to export for filing. Your first bill takes about a minute.'],
+      ['/gstr3b', 'Your bills and purchases fill in the GSTR-3B figures here, to check before you file. Your first bill takes about a minute.'],
+      ['/tax-ledger', 'The GST on every bill shows here: CGST, SGST and IGST. Your first bill takes about a minute.'],
+    ];
+    for (const [path, sentence] of pages) {
+      await page.goto(path);
+      const emptyState = page.locator('.empty-state');
+      await expect(emptyState).toContainText(sentence);
+      await expect(page.locator('.page-title')).toBeVisible();
+      // No filter, export or figure beside the block.
+      await expect(page.locator('main.page-frame input, main.page-frame select')).toHaveCount(0);
+      await expect(page.locator('main.page-frame')).not.toContainText('₹');
+    }
+
+    await page.getByRole('button', { name: 'Finish your first bill' }).click();
+    await expect(page).toHaveURL(/\/invoices$/);
   });
 
   test('supplier invoice # field is hidden for sales invoices', async ({ authedPage: page }) => {
