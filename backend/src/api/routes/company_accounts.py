@@ -14,8 +14,8 @@ from src.api.deps import get_active_company
 router = APIRouter()
 
 
-@router.post("", response_model=CompanyAccountOut, include_in_schema=False)
-@router.post("/", response_model=CompanyAccountOut)
+@router.post("", response_model=CompanyAccountOut, include_in_schema=False, summary="Create a company account", description="Adds a bank or cash account to the active company. Cash accounts never carry a UPI address or show on invoices. Admin or manager only.")
+@router.post("/", response_model=CompanyAccountOut, summary="Create a company account", description="Adds a bank or cash account to the active company. Cash accounts never carry a UPI address or show on invoices. Admin or manager only.")
 def create_company_account(
     payload: CompanyAccountCreate,
     db: Session = Depends(get_db),
@@ -46,8 +46,8 @@ def create_company_account(
     return account
 
 
-@router.get("", response_model=list[CompanyAccountOut], include_in_schema=False)
-@router.get("/", response_model=list[CompanyAccountOut])
+@router.get("", response_model=list[CompanyAccountOut], include_in_schema=False, summary="List company accounts", description="Bank and cash accounts of the active company, sorted by name. Deactivated accounts are left out unless include_inactive is true.")
+@router.get("/", response_model=list[CompanyAccountOut], summary="List company accounts", description="Bank and cash accounts of the active company, sorted by name. Deactivated accounts are left out unless include_inactive is true.")
 def list_company_accounts(
     include_inactive: bool = Query(False),
     db: Session = Depends(get_db),
@@ -60,7 +60,7 @@ def list_company_accounts(
     return query.order_by(CompanyAccount.display_name.asc(), CompanyAccount.id.asc()).all()
 
 
-@router.get("/{account_id}", response_model=CompanyAccountOut)
+@router.get("/{account_id}", response_model=CompanyAccountOut, summary="Get a company account", description="One bank or cash account of the active company. 404 when it does not exist there.")
 def get_company_account(
     account_id: int,
     db: Session = Depends(get_db),
@@ -76,7 +76,7 @@ def get_company_account(
     return account
 
 
-@router.put("/{account_id}", response_model=CompanyAccountOut)
+@router.put("/{account_id}", response_model=CompanyAccountOut, summary="Update a company account", description="Changes only the fields sent. Switching an account to cash clears its UPI address and hides it from invoices. Admin or manager only; 404 when not found.")
 def update_company_account(
     account_id: int,
     payload: CompanyAccountUpdate,
@@ -123,7 +123,7 @@ def update_company_account(
     return account
 
 
-@router.delete("/{account_id}")
+@router.delete("/{account_id}", summary="Deactivate a company account", description="Marks the account inactive rather than deleting it, so past entries keep it. Admin or manager only; 404 when not found.")
 def deactivate_company_account(
     account_id: int,
     db: Session = Depends(get_db),
