@@ -18,6 +18,8 @@ export function fieldErrorMessage(
   if (validity.rangeUnderflow && field.min) return `Must be at least ${field.min}`;
   if (validity.rangeOverflow && field.max) return `Must be at most ${field.max}`;
   if (validity.stepMismatch && field.step === '1') return 'Use a whole number';
+  if (validity.stepMismatch && field.step === '0.01') return 'Use up to 2 decimals.';
+  if (validity.stepMismatch && field.step === '0.001') return 'Use up to 3 decimals.';
   return field.validationMessage;
 }
 

@@ -38,8 +38,14 @@ describe('fieldErrorMessage', () => {
     expect(fieldErrorMessage({ ...valid, stepMismatch: true }, { validationMessage: 'x', step: '1' })).toBe('Use a whole number');
   });
 
+  it('says how many decimals a price or quantity takes', () => {
+    const browser = 'Please enter a valid value. The two nearest valid values are 10 and 10.01.';
+    expect(fieldErrorMessage({ ...valid, stepMismatch: true }, { validationMessage: browser, step: '0.01' })).toBe('Use up to 2 decimals.');
+    expect(fieldErrorMessage({ ...valid, stepMismatch: true }, { validationMessage: browser, step: '0.001' })).toBe('Use up to 3 decimals.');
+  });
+
   it('falls back to the browser message', () => {
-    expect(fieldErrorMessage({ ...valid, stepMismatch: true }, { validationMessage: 'Enter a valid value.', step: '0.001' }))
+    expect(fieldErrorMessage({ ...valid, stepMismatch: true }, { validationMessage: 'Enter a valid value.', step: '0.5' }))
       .toBe('Enter a valid value.');
   });
 });
