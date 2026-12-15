@@ -121,6 +121,7 @@ export default defineConfig({
         items: [
           { text: 'Overview', link: '/settings/' },
           { text: 'Printing and paper size', link: '/settings/printing' },
+          { text: 'Sales persons', link: '/settings/sales-persons' },
           { text: 'Email', link: '/settings/email' },
           { text: 'Backups', link: '/settings/backups' },
         ],
